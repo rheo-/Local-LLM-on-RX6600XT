@@ -49,3 +49,13 @@ HSA_OVERRIDE_GFX_VERSION=10.3.0 ollama run gemma3:4b
 
 After the model is downloaded, we can chat with it in the CLI:
 ![screenshot-of-the-cli](assets/Screenshot-CLI.png)
+
+## Dataset
+
+At first, we test with a small dataset, then build a sample dataset from `nlp-waseda/JMMLU`.
+
+## Reproduce Benchmark
+
+```bash
+bash main.sh
+```
