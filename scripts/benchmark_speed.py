@@ -1,4 +1,5 @@
 import argparse
+from html import parser
 import json
 import re
 import statistics
@@ -6,6 +7,48 @@ import time
 import urllib.error
 import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
+import hashlib
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def dataset_fingerprint(dataset_path: Path, item_count: int) -> dict:
+    digest = hashlib.sha256(dataset_path.read_bytes()).hexdigest()
+    return {
+        "dataset_path": str(dataset_path),
+        "dataset_sha256": digest,
+        "item_count": item_count,
+    }
+
+
+def save_score_records(
+    summary_path: Path,
+    scoreboard_path: Path,
+    model: str,
+    accuracy_pct: float,
+    correct_count: int,
+    total_count: int,
+    mean_tps: float,
+    median_tps: float,
+    mean_prompt_tps: float,
+    log_path: Path,
+    dataset_info: dict,
+) -> None:
+    record = {
+        "timestamp_utc": datetime.now(timezone.utc).isoformat(),
+        "model": model,
+        "accuracy_pct": round(accuracy_pct, 2),
+        "correct": correct_count,
+        "total": total_count,
+        "mean_gen_tok_per_sec": round(mean_tps, 2),
+        "median_gen_tok_per_sec": round(median_tps, 2),
+        "mean_prompt_tok_per_sec": round(mean_prompt_tps, 2),
+        "log_file": str(log_path),
+        "dataset": dataset_info,
+    }
+    summary_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with scoreboard_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
 
 def post_generate(
@@ -122,6 +165,8 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="Max number of items to evaluate")
     parser.add_argument("--num-predict", type=int, default=64, help="Max tokens to generate per item")
     parser.add_argument("--log-file", default="output/benchmark_results.jsonl", help="Output log path")
+    parser.add_argument("--summary-file", default=None, help="Optional per-model summary JSON path")
+    parser.add_argument("--scoreboard-file", default=None, help="Optional append-only scoreboard JSONL path")
     args = parser.parse_args()
 
     items = load_dataset(args.dataset, limit=args.limit)
@@ -192,6 +237,26 @@ def main() -> None:
     mean_tps = statistics.mean(tps_values) if tps_values else 0.0
     median_tps = statistics.median(tps_values) if tps_values else 0.0
     mean_prompt_tps = statistics.mean(prompt_tps_values) if prompt_tps_values else 0.0
+    dataset_info = dataset_fingerprint(Path(args.dataset), len(items))
+
+    summary_path = Path(args.summary_file) if args.summary_file else Path(args.log_file).with_suffix(".json")
+    scoreboard_path = Path(args.scoreboard_file) if args.scoreboard_file else summary_path.parent / "scoreboard.jsonl"
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    scoreboard_path.parent.mkdir(parents=True, exist_ok=True)
+
+    save_score_records(
+        summary_path=summary_path,
+        scoreboard_path=scoreboard_path,
+        model=args.model,
+        accuracy_pct=accuracy,
+        correct_count=correct_count,
+        total_count=len(items),
+        mean_tps=mean_tps,
+        median_tps=median_tps,
+        mean_prompt_tps=mean_prompt_tps,
+        log_path=Path(args.log_file),
+        dataset_info=dataset_info,
+    )
 
     print("\n--- Summary ---")
     print(f"Accuracy:             {correct_count}/{len(items)} ({accuracy:.2f}%)")
