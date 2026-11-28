@@ -177,7 +177,7 @@ def generate(
     temperature: float = 0.0,
     num_predict: int = 64,
     keep_alive: str = "10m",
-    timeout: int = 180,
+    timeout: int = 1200,
 ) -> Dict[str, Any]:
     url = f"{base_url.rstrip('/')}/api/generate"
     payload: Dict[str, Any] = {
