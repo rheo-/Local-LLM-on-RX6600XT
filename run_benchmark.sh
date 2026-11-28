@@ -2,7 +2,7 @@
 set -euo pipefail
 
 DATASET_PATH="data/jmmlu_sample_qa_100_42.jsonl"
-OUT_DIR="output"
+OUT_DIR="output/scores"
 OLLAMA_URL="http://localhost:11434"
 LIMIT=100
 RUNS=()

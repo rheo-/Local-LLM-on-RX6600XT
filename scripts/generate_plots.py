@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 import numpy as np
+import colorsys
+from matplotlib import colors as mcolors
 
 
 def load_jsonl(path: Path) -> List[Dict[str, Any]]:
@@ -20,18 +22,17 @@ def run_label(row: Dict[str, Any], lang: str = "en") -> str:
     think = row.get("think")
     if lang == "ja":
         if think is True:
-            return f"{model} (思考あり)"
+            return f"{model} (思考ON)"
         if think is False:
-            return f"{model} (思考なし)"
-        return f"{model} (既定)"
+            return f"{model} (思考OFF)"
+        return f"{model}"
     if think is True:
-        return f"{model} (think)"
+        return f"{model} (think ON)"
     if think is False:
-        return f"{model} (no-think)"
-    return f"{model} (default)"
+        return f"{model} (think OFF)"
+    return f"{model}"
 
 
-# Soft pastel palette 
 PASTEL_COLORS = [
     "#A8D5BA",  # Soft sage green
     "#A7C7E7",  # Powder blue
@@ -44,6 +45,33 @@ PASTEL_EDGE = "#7B8D86"
 PASTEL_TEXT = "#2F3E3B"
 PASTEL_GRID = "#E2E8E5"
 PASTEL_BG = "#FDFEFE"
+
+
+def darken_pastel(hex_color: str, l_delta: float = -0.13, s_delta: float = 0.08) -> str:
+    r, g, b = mcolors.to_rgb(hex_color)
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    l_new = max(0.0, min(1.0, l + l_delta))
+    s_new = max(0.0, min(1.0, s + s_delta))
+    r2, g2, b2 = colorsys.hls_to_rgb(h, l_new, s_new)
+    return mcolors.to_hex((r2, g2, b2))
+
+
+def build_run_colors(entries: List[Dict[str, Any]]) -> List[str]:
+    model_to_base: Dict[str, str] = {}
+    for row in entries:
+        model = str(row.get("model", "unknown"))
+        if model not in model_to_base:
+            model_to_base[model] = PASTEL_COLORS[len(model_to_base) % len(PASTEL_COLORS)]
+
+    run_colors: List[str] = []
+    for row in entries:
+        model = str(row.get("model", "unknown"))
+        base = model_to_base[model]
+        if row.get("think") is True:
+            run_colors.append(darken_pastel(base))
+        else:
+            run_colors.append(base)
+    return run_colors
 
 
 def configure_font(plt: Any, lang: str) -> None:
@@ -104,6 +132,21 @@ def deduplicate_entries(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return list(latest_by_key.values())
 
 
+def sort_paired_entries(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    entries = deduplicate_entries(rows)
+    first_seen: Dict[str, int] = {}
+    for idx, row in enumerate(entries):
+        model = str(row.get("model", "unknown"))
+        if model not in first_seen:
+            first_seen[model] = idx
+
+    think_order = {False: 0, None: 1, True: 2}
+    return sorted(
+        entries,
+        key=lambda r: (first_seen[str(r.get("model", "unknown"))], think_order.get(r.get("think"), 1)),
+    )
+
+
 def plot_four_metrics_panel(scoreboard_path: Path, out_dir: Path, lang: str) -> None:
     import matplotlib.pyplot as plt
 
@@ -113,38 +156,38 @@ def plot_four_metrics_panel(scoreboard_path: Path, out_dir: Path, lang: str) -> 
         print(f"No rows found in {scoreboard_path}")
         return
 
-    entries = deduplicate_entries(rows)
+    entries = sort_paired_entries(rows)
     labels = [run_label(r, lang=lang) for r in entries]
     acc = [float(r.get("accuracy_pct") or 0.0) for r in entries]
     gen_tps = [float(r.get("mean_gen_tok_per_sec") or 0.0) for r in entries]
     prompt_tps = [float(r.get("mean_prompt_tok_per_sec") or 0.0) for r in entries]
     wall_sec = [float(r.get("total_wall_seconds") or 0.0) for r in entries]
 
-    colors = [PASTEL_COLORS[i % len(PASTEL_COLORS)] for i in range(len(labels))]
+    colors = build_run_colors(entries)
     y = np.arange(len(labels))
 
     if lang == "ja":
-        suptitle = "AMD GPUでのローカルLLMベンチマーク比較"
+        suptitle = "AMD RX6600XTでのローカルLLMの評価"
         panels = [
-            (axes := None, acc, "正解率 (%)", "高いほど良い", "{:.1f}%", (0, 105)),
-            (None, gen_tps, "平均生成速度 (tokens/sec)", "高いほど良い", "{:.1f}", None),
-            (None, prompt_tps, "平均プロンプト処理速度 (tokens/sec)", "高いほど良い", "{:.0f}", None),
-            (None, wall_sec, "合計経過時間 (秒)", "短いほど良い", "{:.1f}秒", None),
+            (acc, "正解率 (%)", "高いほど良い", "{:.1f}%", (0, 105), False),
+            (gen_tps, "平均 decode 速度 (tokens/sec)", "高いほど良い", "{:.1f}", None, False),
+            (prompt_tps, "平均 prefill 速度 (tokens/sec)", "高いほど良い", "{:.0f}", None, False),
+            (wall_sec, "合計経過時間 (秒・対数軸)", "短いほど良い", "{:.1f}秒", None, True),
         ]
     else:
-        suptitle = "Local LLM Benchmark Comparison on an AMD GPU"
+        suptitle = "Local LLM Benchmark Comparison on AMD RX6600XT"
         panels = [
-            (None, acc, "Accuracy (%)", "higher is better", "{:.1f}%", (0, 105)),
-            (None, gen_tps, "Mean Generation Speed (tok/s)", "higher is better", "{:.1f}", None),
-            (None, prompt_tps, "Mean Prompt Speed (tok/s)", "higher is better", "{:.0f}", None),
-            (None, wall_sec, "Total Wall Time (s)", "lower is better", "{:.1f}s", None),
+            (acc, "Accuracy (%)", "higher is better", "{:.1f}%", (0, 105), False),
+            (gen_tps, "Mean Decode Speed (tok/s)", "higher is better", "{:.1f}", None, False),
+            (prompt_tps, "Mean Prefill Speed (tok/s)", "higher is better", "{:.0f}", None, False),
+            (wall_sec, "Total Wall Time (s, log scale)", "lower is better", "{:.1f}s", None, True),
         ]
 
     fig, axes = plt.subplots(2, 2, figsize=(12.5, 8.0), dpi=300)
     fig.patch.set_facecolor("white")
     flat_axes = [axes[0, 0], axes[0, 1], axes[1, 0], axes[1, 1]]
 
-    for ax, (_, values, title, direction, fmt, xlim) in zip(flat_axes, panels):
+    for ax, (values, title, direction, fmt, xlim, use_log) in zip(flat_axes, panels):
         ax.set_facecolor(PASTEL_BG)
         bars = ax.barh(
             y,
@@ -158,27 +201,43 @@ def plot_four_metrics_panel(scoreboard_path: Path, out_dir: Path, lang: str) -> 
         ax.set_yticklabels(labels, color=PASTEL_TEXT)
         ax.invert_yaxis()
         ax.set_title(f"{title} [{direction}]", loc="left", pad=8, color=PASTEL_TEXT)
-        ax.grid(axis="x", zorder=0)
+        ax.grid(axis="x", which="both" if use_log else "major", zorder=0)
         ax.set_axisbelow(True)
 
-        if xlim is not None:
-            ax.set_xlim(*xlim)
-        max_val = max(values) if values else 1.0
-        pad = (ax.get_xlim()[1] - ax.get_xlim()[0]) * 0.02 if xlim else max_val * 0.02
-
-        for bar, val in zip(bars, values):
-            ax.text(
-                val + pad,
-                bar.get_y() + bar.get_height() / 2,
-                fmt.format(val),
-                va="center",
-                ha="left",
-                fontsize=8.5,
-                color=PASTEL_TEXT,
-            )
-
-        if xlim is None:
-            ax.set_xlim(0, max_val * 1.18 if max_val > 0 else 1.0)
+        if use_log:
+            ax.set_xscale("log")
+            pos_vals = [v for v in values if v > 0]
+            low = max(min(pos_vals) * 0.5, 0.1) if pos_vals else 0.1
+            high = max(pos_vals) * 2.2 if pos_vals else 10.0
+            ax.set_xlim(low, high)
+            for bar, val in zip(bars, values):
+                x_pos = max(val, low) * 1.08
+                ax.text(
+                    x_pos,
+                    bar.get_y() + bar.get_height() / 2,
+                    fmt.format(val),
+                    va="center",
+                    ha="left",
+                    fontsize=8.5,
+                    color=PASTEL_TEXT,
+                )
+        else:
+            if xlim is not None:
+                ax.set_xlim(*xlim)
+            max_val = max(values) if values else 1.0
+            if xlim is None:
+                ax.set_xlim(0, max_val * 1.18 if max_val > 0 else 1.0)
+            pad = (ax.get_xlim()[1] - ax.get_xlim()[0]) * 0.02
+            for bar, val in zip(bars, values):
+                ax.text(
+                    val + pad,
+                    bar.get_y() + bar.get_height() / 2,
+                    fmt.format(val),
+                    va="center",
+                    ha="left",
+                    fontsize=8.5,
+                    color=PASTEL_TEXT,
+                )
 
     fig.suptitle(suptitle, y=0.98, color=PASTEL_TEXT)
     fig.tight_layout(rect=[0, 0, 1, 0.95], pad=1.8)
@@ -203,8 +262,8 @@ def plot_normalized_spider(scoreboard_path: Path, out_dir: Path, lang: str) -> N
     if lang == "ja":
         raw_metrics = {
             "正解率\n(高いほど良)": [float(r.get("accuracy_pct") or 0.0) for r in entries],
-            "生成速度\n(高いほど良)": [float(r.get("mean_gen_tok_per_sec") or 0.0) for r in entries],
-            "読込速度\n(高いほど良)": [float(r.get("mean_prompt_tok_per_sec") or 0.0) for r in entries],
+            "Decode 速度\n(高いほど良)": [float(r.get("mean_gen_tok_per_sec") or 0.0) for r in entries],
+            "Prefill 速度\n(高いほど良)": [float(r.get("mean_prompt_tok_per_sec") or 0.0) for r in entries],
             "経過時間の短さ\n(短いほど良)": [float(r.get("total_wall_seconds") or 0.0) for r in entries],
         }
         title_text = "正規化スコア比較（1.0 = 今回最高）\n※経過時間は短いほど外側になります"
@@ -212,8 +271,8 @@ def plot_normalized_spider(scoreboard_path: Path, out_dir: Path, lang: str) -> N
     else:
         raw_metrics = {
             "Accuracy\n(higher=better)": [float(r.get("accuracy_pct") or 0.0) for r in entries],
-            "Gen TPS\n(higher=better)": [float(r.get("mean_gen_tok_per_sec") or 0.0) for r in entries],
-            "Prompt TPS\n(higher=better)": [float(r.get("mean_prompt_tok_per_sec") or 0.0) for r in entries],
+            "Decode TPS\n(higher=better)": [float(r.get("mean_gen_tok_per_sec") or 0.0) for r in entries],
+            "Prefill TPS\n(higher=better)": [float(r.get("mean_prompt_tok_per_sec") or 0.0) for r in entries],
             "Speed / Low Wall\n(lower wall=better)": [float(r.get("total_wall_seconds") or 0.0) for r in entries],
         }
         title_text = "Normalized Profile (1.0 = Best in current run)\nWall time is inverted so outer = faster"
@@ -312,6 +371,7 @@ def plot_vram_timelines(vram_files: List[Path], out_dir: Path, lang: str) -> Non
     fig, ax = plt.subplots(figsize=(10.5, 4.8), dpi=300)
     fig.patch.set_facecolor("white")
     ax.set_facecolor(PASTEL_BG)
+    ax.set_ylim(0, 8192)
 
     for idx, (title, xs, ys) in enumerate(valid_series):
         color = PASTEL_COLORS[idx % len(PASTEL_COLORS)]
