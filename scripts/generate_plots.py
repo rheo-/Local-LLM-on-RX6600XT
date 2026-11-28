@@ -124,7 +124,7 @@ def plot_four_metrics_panel(scoreboard_path: Path, out_dir: Path, lang: str) -> 
     y = np.arange(len(labels))
 
     if lang == "ja":
-        suptitle = "JMMLU ローカルLLMベンチマーク比較（AMD GPU）"
+        suptitle = "AMD GPUでのローカルLLMベンチマーク比較"
         panels = [
             (axes := None, acc, "正解率 (%)", "高いほど良い", "{:.1f}%", (0, 105)),
             (None, gen_tps, "平均生成速度 (tokens/sec)", "高いほど良い", "{:.1f}", None),
@@ -132,7 +132,7 @@ def plot_four_metrics_panel(scoreboard_path: Path, out_dir: Path, lang: str) -> 
             (None, wall_sec, "合計経過時間 (秒)", "短いほど良い", "{:.1f}秒", None),
         ]
     else:
-        suptitle = "JMMLU Local LLM Benchmark Comparison (AMD GPU)"
+        suptitle = "Local LLM Benchmark Comparison on an AMD GPU"
         panels = [
             (None, acc, "Accuracy (%)", "higher is better", "{:.1f}%", (0, 105)),
             (None, gen_tps, "Mean Generation Speed (tok/s)", "higher is better", "{:.1f}", None),
