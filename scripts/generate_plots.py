@@ -371,6 +371,7 @@ def plot_vram_timelines(vram_files: List[Path], out_dir: Path, lang: str) -> Non
     fig, ax = plt.subplots(figsize=(10.5, 4.8), dpi=300)
     fig.patch.set_facecolor("white")
     ax.set_facecolor(PASTEL_BG)
+    ax.set_ylim(0, 8192)
 
     for idx, (title, xs, ys) in enumerate(valid_series):
         color = PASTEL_COLORS[idx % len(PASTEL_COLORS)]
