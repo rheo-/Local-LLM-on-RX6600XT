@@ -1,1 +1,6 @@
-data/jmmlu_raw/*
+data/jmmlu_raw
+data/jmmlu_sample_qa_100_42.jsonl
+output/plots
+output/scores
+!output/plots/.gitignore
+!output/scores/.gitignore
