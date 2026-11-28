@@ -286,7 +286,7 @@ def main() -> None:
     parser.add_argument("--url", default="http://localhost:11434", help="Ollama server URL")
     parser.add_argument("--limit", type=int, default=None, help="Max number of items to evaluate")
     parser.add_argument("--num-predict", type=int, default=None, help="Max tokens to generate per item")
-    parser.add_argument("--log-file", default="output/benchmark_results.jsonl", help="Output log path")
+    parser.add_argument("--log-file", default="output/scores/benchmark_results.jsonl", help="Output log path")
     parser.add_argument("--summary-file", default=None, help="Optional per-model summary JSON path")
     parser.add_argument("--scoreboard-file", default=None, help="Optional append-only scoreboard JSONL path")
     args = parser.parse_args()
@@ -295,7 +295,7 @@ def main() -> None:
     if args.num_predict is not None:
         num_predict = args.num_predict
     else:
-        num_predict = 1280 if think_flag is True else 64
+        num_predict = 4096 if think_flag is True else 64
 
     items = load_dataset(args.dataset, limit=args.limit)
     if not items:

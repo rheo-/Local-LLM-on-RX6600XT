@@ -64,4 +64,5 @@ for entry in "${RUNS[@]}"; do
   [[ "$thinking" != "default" ]] && cmd+=(--thinking "$thinking")
 
   "${cmd[@]}"
+  ollama stop "$model" >/dev/null 2>&1 || true
 done
