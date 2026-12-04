@@ -6,4 +6,3 @@ output/scores/*
 !output/scores/.gitignore
 models/
 llama.cpp/
-llama_models.json
