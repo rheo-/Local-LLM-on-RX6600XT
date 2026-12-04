@@ -4,3 +4,5 @@ output/scores/*
 !output/scores/scoreboard.jsonl
 !output/plots/.gitignore
 !output/scores/.gitignore
+models/
+llama.cpp/
