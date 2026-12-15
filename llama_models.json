@@ -1,0 +1,23 @@
+{
+  "gemma3:4b": {
+    "model_path": "models/gemma-3-4b-it-Q4_K_M.gguf",
+    "ctx_size": 4096,
+    "ngl": 99,
+    "extra_args": [
+      "-fa",
+      "off"
+    ]
+  },
+  "qwen3.5:9b": {
+    "model_path": "models/Qwen3.5-9B-Q4_K_M.gguf",
+    "ctx_size": 8192,
+    "ngl": 99,
+    "reasoning_format": "deepseek",
+    "extra_args": [
+      "-fa",
+      "off",
+      "-np",
+      "1"
+    ]
+  }
+}

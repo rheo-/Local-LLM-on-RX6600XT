@@ -17,20 +17,30 @@ def load_jsonl(path: Path) -> List[Dict[str, Any]]:
     return rows
 
 
-def run_label(row: Dict[str, Any], lang: str = "en") -> str:
+def entry_backend(row: Dict[str, Any]) -> str:
+    return str(row.get("backend") or "ollama")
+
+
+def has_multiple_backends(rows: List[Dict[str, Any]]) -> bool:
+    return len({entry_backend(r) for r in rows}) > 1
+
+
+def run_label(row: Dict[str, Any], lang: str = "en", show_backend: bool = False) -> str:
     model = row.get("model", "unknown")
     think = row.get("think")
+    backend = entry_backend(row)
+    prefix = f"{model} [{backend}]" if (show_backend or backend != "ollama") else f"{model}"
     if lang == "ja":
         if think is True:
-            return f"{model} (思考ON)"
+            return f"{prefix} (思考ON)"
         if think is False:
-            return f"{model} (思考OFF)"
-        return f"{model}"
+            return f"{prefix} (思考OFF)"
+        return prefix
     if think is True:
-        return f"{model} (think ON)"
+        return f"{prefix} (think ON)"
     if think is False:
-        return f"{model} (think OFF)"
-    return f"{model}"
+        return f"{prefix} (think OFF)"
+    return prefix
 
 
 PASTEL_COLORS = [
@@ -127,7 +137,7 @@ def apply_pastel_style(plt: Any, lang: str) -> None:
 def deduplicate_entries(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     latest_by_key: Dict[tuple, Dict[str, Any]] = {}
     for row in rows:
-        key = (row.get("model"), str(row.get("think")))
+        key = (row.get("model"), entry_backend(row), str(row.get("think")))
         latest_by_key[key] = row
     return list(latest_by_key.values())
 
@@ -141,9 +151,14 @@ def sort_paired_entries(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             first_seen[model] = idx
 
     think_order = {False: 0, None: 1, True: 2}
+    backend_order = {"ollama": 0, "llama.cpp": 1}
     return sorted(
         entries,
-        key=lambda r: (first_seen[str(r.get("model", "unknown"))], think_order.get(r.get("think"), 1)),
+        key=lambda r: (
+            first_seen[str(r.get("model", "unknown"))],
+            backend_order.get(entry_backend(r), 2),
+            think_order.get(r.get("think"), 1),
+        ),
     )
 
 
@@ -157,7 +172,8 @@ def plot_four_metrics_panel(scoreboard_path: Path, out_dir: Path, lang: str) -> 
         return
 
     entries = sort_paired_entries(rows)
-    labels = [run_label(r, lang=lang) for r in entries]
+    show_backend = has_multiple_backends(entries)
+    labels = [run_label(r, lang=lang, show_backend=show_backend) for r in entries]
     acc = [float(r.get("accuracy_pct") or 0.0) for r in entries]
     gen_tps = [float(r.get("mean_gen_tok_per_sec") or 0.0) for r in entries]
     prompt_tps = [float(r.get("mean_prompt_tok_per_sec") or 0.0) for r in entries]
@@ -258,6 +274,7 @@ def plot_normalized_spider(scoreboard_path: Path, out_dir: Path, lang: str) -> N
         return
 
     entries = deduplicate_entries(rows)
+    show_backend = has_multiple_backends(entries)
 
     if lang == "ja":
         raw_metrics = {
@@ -316,7 +333,7 @@ def plot_normalized_spider(scoreboard_path: Path, out_dir: Path, lang: str) -> N
     for idx, row in enumerate(entries):
         color = PASTEL_COLORS[idx % len(PASTEL_COLORS)]
         vals = norm_series[idx] + norm_series[idx][:1]
-        label = run_label(row, lang=lang)
+        label = run_label(row, lang=lang, show_backend=show_backend)
         ax.plot(angles, vals, color=color, linewidth=2.0, label=label)
         ax.fill(angles, vals, color=color, alpha=0.22)
 
@@ -347,7 +364,8 @@ def plot_vram_timelines(vram_files: List[Path], out_dir: Path, lang: str) -> Non
     import matplotlib.pyplot as plt
 
     apply_pastel_style(plt, lang)
-    valid_series = []
+    first_rows = []
+    loaded_series = []
     for path in vram_files:
         if not path.is_file():
             continue
@@ -361,8 +379,14 @@ def plot_vram_timelines(vram_files: List[Path], out_dir: Path, lang: str) -> Non
                 xs.append(step)
                 ys.append(float(val))
         if xs and ys:
-            title = run_label(rows[0], lang=lang) if rows else path.stem
-            valid_series.append((title, xs, ys))
+            first_rows.append(rows[0])
+            loaded_series.append((rows[0] if rows else None, path.stem, xs, ys))
+
+    show_backend = has_multiple_backends(first_rows)
+    valid_series = [
+        (run_label(row0, lang=lang, show_backend=show_backend) if row0 else stem, xs, ys)
+        for row0, stem, xs, ys in loaded_series
+    ]
 
     if not valid_series:
         print("No valid VRAM timeline samples found.")
