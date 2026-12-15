@@ -1,8 +1,9 @@
-data/jmmlu_raw
+.venv/
+__pycache__/
+models/
+llama.cpp/
+data/jmmlu_raw/
 data/jmmlu_sample_qa_100_42.jsonl
 output/scores/*
 !output/scores/scoreboard.jsonl
-!output/plots/.gitignore
-!output/scores/.gitignore
-models/
-llama.cpp/
+!output/scores/.gitkeep
