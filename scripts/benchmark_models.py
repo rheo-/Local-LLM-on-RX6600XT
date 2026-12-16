@@ -213,11 +213,17 @@ def save_score_records(
 
 
 def fetch_ollama_model_digest(base_url: str, model: str) -> Optional[str]:
-    """Best-effort Ollama model digest via /api/show; None on any failure."""
+    """Best-effort Ollama model digest; None on any failure.
+
+    Tries /api/show first (older servers embed "digest"), then falls back
+    to /api/tags, whose per-model entries carry the digest (Ollama 0.40's
+    /api/show no longer includes it).
+    """
+    base = base_url.rstrip("/")
     try:
         body = json.dumps({"name": model}).encode("utf-8")
         req = urllib.request.Request(
-            f"{base_url.rstrip('/')}/api/show",
+            f"{base}/api/show",
             data=body,
             headers={"Content-Type": "application/json"},
             method="POST",
@@ -225,9 +231,21 @@ def fetch_ollama_model_digest(base_url: str, model: str) -> Optional[str]:
         with urllib.request.urlopen(req, timeout=10) as resp:
             info = json.loads(resp.read().decode("utf-8"))
         digest = info.get("digest")
-        return digest if isinstance(digest, str) and digest else None
+        if isinstance(digest, str) and digest:
+            return digest
+    except Exception:
+        pass
+    try:
+        req = urllib.request.Request(f"{base}/api/tags", method="GET")
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        for entry in data.get("models", []):
+            if isinstance(entry, dict) and entry.get("name") == model:
+                digest = entry.get("digest")
+                return digest if isinstance(digest, str) and digest else None
     except Exception:
         return None
+    return None
 
 
 def generate(

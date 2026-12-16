@@ -273,5 +273,19 @@ class TestNumCtxAndMetadata(unittest.TestCase):
                 self.assertNotIn(key, plain)
 
 
+    def test_fetch_ollama_model_digest_falls_back_to_tags(self):
+        # Ollama 0.40 /api/show omits "digest"; /api/tags carries it per model.
+        def fake_urlopen(req, timeout=None):
+            if req.full_url.endswith("/api/tags"):
+                return _FakeResponse(
+                    {"models": [{"name": "gemma3:4b", "digest": "sha256:xyz"}]}
+                )
+            return _FakeResponse({"capabilities": []})  # /api/show without digest
+
+        with mock.patch.object(bm.urllib.request, "urlopen", fake_urlopen):
+            digest = bm.fetch_ollama_model_digest("http://localhost:11434", "gemma3:4b")
+        self.assertEqual(digest, "sha256:xyz")
+
+
 if __name__ == "__main__":
     unittest.main()
