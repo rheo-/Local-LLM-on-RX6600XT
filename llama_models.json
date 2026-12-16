@@ -1,6 +1,10 @@
 {
   "gemma3:4b": {
     "model_path": "models/gemma-3-4b-it-Q4_K_M.gguf",
+    "hf": "unsloth/gemma-3-4b-it-GGUF:Q4_K_M",
+    "hf_revision": "5a3566e716d80f709ed7b79817eaf7733d2a1fce",
+    "sha256": "04a43a22e8d2003deda5acc262f68ec1005fa76c735a9962a8c77042a74a7d19",
+    "_comment": "Text-only GGUF: vision projector is separate mmproj-*.gguf files in the HF repo (not used; benchmark is text-only). Ollama gemma3:4b bundles vision. Reproduce: hf download unsloth/gemma-3-4b-it-GGUF gemma-3-4b-it-Q4_K_M.gguf --revision 5a3566e716d80f709ed7b79817eaf7733d2a1fce",
     "ctx_size": 4096,
     "ngl": 99,
     "extra_args": [
@@ -10,6 +14,10 @@
   },
   "qwen3.5:9b": {
     "model_path": "models/Qwen3.5-9B-Q4_K_M.gguf",
+    "hf": "unsloth/Qwen3.5-9B-GGUF:Q4_K_M",
+    "hf_revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+    "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+    "_comment": "Text-only GGUF: vision projector is separate mmproj-*.gguf files in the HF repo (not used; benchmark is text-only). Ollama qwen3.5:9b bundles vision. Reproduce: hf download unsloth/Qwen3.5-9B-GGUF Qwen3.5-9B-Q4_K_M.gguf --revision 3885219b6810b007914f3a7950a8d1b469d598a5",
     "ctx_size": 8192,
     "ngl": 99,
     "reasoning_format": "deepseek",
