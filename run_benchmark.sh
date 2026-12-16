@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# RX 6600 XT (gfx1032) is not in ROCm's default target list; the HIP build
+# of llama-server targets gfx1030 and segfaults at graph init without this
+# override. (The Ollama systemd service sets it separately.)
+export HSA_OVERRIDE_GFX_VERSION="${HSA_OVERRIDE_GFX_VERSION:-10.3.0}"
+
 DATASET_PATH="data/jmmlu_sample_qa_100_42.jsonl"
 OUT_DIR="output/scores"
 BACKEND="ollama"
