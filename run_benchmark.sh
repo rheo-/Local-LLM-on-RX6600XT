@@ -301,11 +301,11 @@ for entry in "${RUNS[@]}"; do
   backend_version_run=""
   gguf_sha256_run=""
   if [[ "$BACKEND" == "ollama" ]]; then
-    backend_version_run="$(ollama --version 2>/dev/null | head -n 1 || true)"
+    backend_version_run="$(ollama --version 2>&1 | head -n 1 || true)"
   else
     run_ctx_size="${m_ctx:-$LLAMA_CTX}"
     if [[ "$managed_server" -eq 1 ]]; then
-      backend_version_run="$("$LLAMA_SERVER_BIN" --version 2>/dev/null | head -n 1 || true)"
+      backend_version_run="$("$LLAMA_SERVER_BIN" --version 2>&1 | head -n 1 || true)"
       if [[ -n "$m_path" && -f "$m_path" ]]; then
         gguf_sha256_run="$(sha256sum "$m_path" 2>/dev/null | awk '{print $1}' || true)"
       fi
