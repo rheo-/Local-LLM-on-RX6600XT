@@ -175,6 +175,10 @@ def save_score_records(
     vram_log_path: Path,
     dataset_info: dict,
     backend: str = "ollama",
+    backend_version: Optional[str] = None,
+    model_digest: Optional[str] = None,
+    ctx_size: Optional[int] = None,
+    gguf_sha256: Optional[str] = None,
 ) -> None:
     record = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -195,9 +199,35 @@ def save_score_records(
         "vram_log_file": str(vram_log_path),
         "dataset": dataset_info,
     }
+    for key, value in (
+        ("backend_version", backend_version),
+        ("model_digest", model_digest),
+        ("ctx_size", ctx_size),
+        ("gguf_sha256", gguf_sha256),
+    ):
+        if value is not None:
+            record[key] = value
     summary_path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     with scoreboard_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+def fetch_ollama_model_digest(base_url: str, model: str) -> Optional[str]:
+    """Best-effort Ollama model digest via /api/show; None on any failure."""
+    try:
+        body = json.dumps({"name": model}).encode("utf-8")
+        req = urllib.request.Request(
+            f"{base_url.rstrip('/')}/api/show",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            info = json.loads(resp.read().decode("utf-8"))
+        digest = info.get("digest")
+        return digest if isinstance(digest, str) and digest else None
+    except Exception:
+        return None
 
 
 def generate(
@@ -211,6 +241,7 @@ def generate(
     timeout: int = 1200,
     backend: str = "ollama",
     llama_api: str = "chat",
+    num_ctx: Optional[int] = None,
 ) -> Dict[str, Any]:
     backend = normalize_backend(backend)
     base = base_url.rstrip("/")
@@ -227,6 +258,8 @@ def generate(
                 "num_predict": num_predict,
             },
         }
+        if num_ctx is not None:
+            payload["options"]["num_ctx"] = num_ctx
         if think is not None:
             payload["think"] = think
     elif llama_api == "completion":
@@ -428,6 +461,10 @@ def main() -> None:
     parser.add_argument("--summary-file", default=None, help="Optional per-model summary JSON path")
     parser.add_argument("--scoreboard-file", default=None, help="Optional append-only scoreboard JSONL path")
     parser.add_argument("--resume", action="store_true", help="Resume an interrupted run: append to the existing log file, skip items already present in it, and recompute the summary (including total_wall_seconds from each row's wall_seconds) over the merged log")
+    parser.add_argument("--num-ctx", type=int, default=None, help="Ollama context size (options.num_ctx); ignored by llama.cpp")
+    parser.add_argument("--ctx-size", type=int, default=None, help="Context size recorded in the summary (defaults to --num-ctx)")
+    parser.add_argument("--backend-version", default=None, help="Backend version string recorded in the summary (best-effort, supplied by run_benchmark.sh)")
+    parser.add_argument("--gguf-sha256", default=None, help="SHA-256 of the local GGUF file recorded in the summary (llama.cpp runs)")
     args = parser.parse_args()
 
     backend = normalize_backend(args.backend)
@@ -467,6 +504,7 @@ def main() -> None:
             think=False,
             backend=backend,
             llama_api=args.llama_api,
+            num_ctx=args.num_ctx,
         )
         warmup_metrics = compute_metrics(warmup_resp, 0.0, backend=backend)
         print(f"Warm-up complete (eval_count={warmup_metrics['eval_count']}).")
@@ -506,6 +544,7 @@ def main() -> None:
                 num_predict=num_predict,
                 backend=backend,
                 llama_api=args.llama_api,
+                num_ctx=args.num_ctx,
             )
             wall_s = time.perf_counter() - t0
             total_wall += wall_s
@@ -596,6 +635,10 @@ def main() -> None:
     peak_vram_mb = max(vram_list) if vram_list else None
 
     dataset_info = dataset_fingerprint(Path(args.dataset), total_count)
+    run_ctx_size = args.ctx_size if args.ctx_size is not None else args.num_ctx
+    model_digest = (
+        fetch_ollama_model_digest(server_url, args.model) if backend == "ollama" else None
+    )
     save_score_records(
         summary_path=summary_path,
         scoreboard_path=scoreboard_path,
@@ -615,6 +658,10 @@ def main() -> None:
         vram_log_path=vram_log_path,
         dataset_info=dataset_info,
         backend=backend,
+        backend_version=args.backend_version,
+        model_digest=model_digest,
+        ctx_size=run_ctx_size,
+        gguf_sha256=args.gguf_sha256,
     )
 
     print(

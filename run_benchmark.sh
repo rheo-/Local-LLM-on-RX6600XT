@@ -7,6 +7,7 @@ BACKEND="ollama"
 SERVER_URL=""
 LIMIT=100
 NUM_PREDICT=""
+NUM_CTX="4096"
 RESUME=0
 RUNS=()
 
@@ -32,6 +33,7 @@ Options:
   --url URL                   Server URL (default: http://localhost:11434 for ollama, http://localhost:8080 for llama.cpp)
   --limit N                   Max items to evaluate (default: 100)
   --num-predict N             Override max generated tokens per item
+  --num-ctx N                 Ollama context size (default: 4096; ignored by llama.cpp)
   --resume                    Resume interrupted runs: append to existing logs and skip completed items
   --llama-config PATH         JSON file mapping model names to GGUF paths & llama-server options
   --llama-server-bin PATH     Path/name of llama-server binary (default: llama-server)
@@ -78,6 +80,7 @@ while [[ $# -gt 0 ]]; do
     --url) SERVER_URL="$2"; shift 2 ;;
     --limit) LIMIT="$2"; shift 2 ;;
     --num-predict) NUM_PREDICT="$2"; shift 2 ;;
+    --num-ctx) NUM_CTX="$2"; shift 2 ;;
     --resume) RESUME=1; shift ;;
     --llama-config) LLAMA_CONFIG="$2"; shift 2 ;;
     --llama-server-bin) LLAMA_SERVER_BIN="$2"; shift 2 ;;
@@ -264,6 +267,9 @@ for entry in "${RUNS[@]}"; do
   fi
 
   managed_server=0
+  m_path=""
+  m_hf=""
+  m_ctx=""
   if [[ "$BACKEND" == "llama.cpp" && "$NO_SERVER_MANAGE" -eq 0 ]]; then
     mapfile -t resolved < <(resolve_llama_entry "$model")
     m_path="${resolved[0]:-}"
@@ -286,6 +292,21 @@ for entry in "${RUNS[@]}"; do
     fi
   fi
 
+  run_ctx_size="$NUM_CTX"
+  backend_version_run=""
+  gguf_sha256_run=""
+  if [[ "$BACKEND" == "ollama" ]]; then
+    backend_version_run="$(ollama --version 2>/dev/null | head -n 1 || true)"
+  else
+    run_ctx_size="${m_ctx:-$LLAMA_CTX}"
+    if [[ "$managed_server" -eq 1 ]]; then
+      backend_version_run="$("$LLAMA_SERVER_BIN" --version 2>/dev/null | head -n 1 || true)"
+      if [[ -n "$m_path" && -f "$m_path" ]]; then
+        gguf_sha256_run="$(sha256sum "$m_path" 2>/dev/null | awk '{print $1}' || true)"
+      fi
+    fi
+  fi
+
   echo "Benchmarking ${model} [backend=${BACKEND}] (thinking=${thinking})..."
   cmd=(
     python scripts/benchmark_models.py
@@ -301,6 +322,10 @@ for entry in "${RUNS[@]}"; do
   [[ "$BACKEND" == "llama.cpp" ]] && cmd+=(--llama-api "$LLAMA_API")
   [[ -n "$NUM_PREDICT" ]] && cmd+=(--num-predict "$NUM_PREDICT")
   [[ "$RESUME" -eq 1 ]] && cmd+=(--resume)
+  cmd+=(--ctx-size "$run_ctx_size")
+  if [[ "$BACKEND" == "ollama" && -n "$NUM_CTX" ]]; then cmd+=(--num-ctx "$NUM_CTX"); fi
+  [[ -n "$backend_version_run" ]] && cmd+=(--backend-version "$backend_version_run")
+  [[ -n "$gguf_sha256_run" ]] && cmd+=(--gguf-sha256 "$gguf_sha256_run")
   [[ "$thinking" != "default" ]] && cmd+=(--thinking "$thinking")
 
   "${cmd[@]}"

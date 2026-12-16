@@ -2,6 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 try:
     from tests._load import load_script
@@ -170,6 +171,106 @@ class TestCompletedItemIds(unittest.TestCase):
     def test_completed_ids_blank_lines(self):
         path = self._write_log(["", json.dumps({"id": "1"}), "  ", json.dumps({"id": "2"})])
         self.assertEqual(bm.completed_item_ids(path), {"1", "2"})
+
+
+class _FakeResponse:
+    def __init__(self, payload: dict):
+        self._body = json.dumps(payload).encode("utf-8")
+
+    def read(self) -> bytes:
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def _capture_payload(fn) -> dict:
+    captured = {}
+
+    def fake_urlopen(req, timeout=None):
+        captured["payload"] = json.loads(req.data.decode("utf-8"))
+        captured["url"] = req.full_url
+        return _FakeResponse({"response": "A", "choices": [{"message": {"content": "A"}}]})
+
+    with mock.patch.object(bm.urllib.request, "urlopen", fake_urlopen):
+        fn()
+    return captured["payload"]
+
+
+class TestNumCtxAndMetadata(unittest.TestCase):
+    def test_generate_ollama_includes_num_ctx(self):
+        payload = _capture_payload(
+            lambda: bm.generate(
+                "http://localhost:11434", "qwen3.5:9b", "prompt",
+                backend="ollama", num_ctx=8192,
+            )
+        )
+        self.assertEqual(payload["options"]["num_ctx"], 8192)
+
+        payload_none = _capture_payload(
+            lambda: bm.generate(
+                "http://localhost:11434", "qwen3.5:9b", "prompt",
+                backend="ollama",
+            )
+        )
+        self.assertNotIn("num_ctx", payload_none["options"])
+
+    def test_generate_llamacpp_ignores_num_ctx(self):
+        payload = _capture_payload(
+            lambda: bm.generate(
+                "http://localhost:8080", "qwen3.5:9b", "prompt",
+                backend="llama.cpp", llama_api="chat", num_ctx=8192,
+            )
+        )
+        self.assertNotIn("num_ctx", json.dumps(payload))
+
+    def _save(self, directory: Path, stem: str, **extra):
+        summary_path = directory / f"{stem}_summary.json"
+        scoreboard_path = directory / f"{stem}_scoreboard.jsonl"
+        bm.save_score_records(
+            summary_path=summary_path,
+            scoreboard_path=scoreboard_path,
+            model="qwen3.5:9b",
+            think=False,
+            num_predict=64,
+            accuracy_pct=50.0,
+            correct_count=1,
+            total_count=2,
+            mean_tps=1.0,
+            median_tps=1.0,
+            mean_prompt_tps=2.0,
+            median_prompt_tps=2.0,
+            total_wall_seconds=3.0,
+            peak_vram_mb=100.0,
+            log_path=directory / "r.jsonl",
+            vram_log_path=directory / "r_vram.jsonl",
+            dataset_info={"dataset_path": "d", "dataset_sha256": "x", "item_count": 2},
+            backend="ollama",
+            **extra,
+        )
+        return json.loads(summary_path.read_text(encoding="utf-8"))
+
+    def test_save_score_records_extends_metadata(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            record = self._save(
+                directory, "with",
+                backend_version="ollama 9.9.9",
+                model_digest="sha256:abc",
+                ctx_size=8192,
+                gguf_sha256="deadbeef",
+            )
+            self.assertEqual(record["backend_version"], "ollama 9.9.9")
+            self.assertEqual(record["model_digest"], "sha256:abc")
+            self.assertEqual(record["ctx_size"], 8192)
+            self.assertEqual(record["gguf_sha256"], "deadbeef")
+
+            plain = self._save(directory, "plain")
+            for key in ("backend_version", "model_digest", "ctx_size", "gguf_sha256"):
+                self.assertNotIn(key, plain)
 
 
 if __name__ == "__main__":
