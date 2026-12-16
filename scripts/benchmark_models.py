@@ -389,6 +389,31 @@ def load_dataset(path: str, limit: Optional[int] = None) -> List[Dict[str, Any]]
     return rows
 
 
+def _read_jsonl_rows(path: Path) -> List[Dict[str, Any]]:
+    """Read parseable dict rows from a JSONL file; never raises on corrupt lines."""
+    rows: List[Dict[str, Any]] = []
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return rows
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    return rows
+
+
+def completed_item_ids(log_path: Path) -> set[str]:
+    """Item ids already present in a (possibly truncated) results log."""
+    return {str(row["id"]) for row in _read_jsonl_rows(log_path) if "id" in row}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Benchmark local LLM speed and accuracy (Ollama or llama.cpp).")
     parser.add_argument("--dataset", required=True, help="Path to JSONL benchmark file")
@@ -402,6 +427,7 @@ def main() -> None:
     parser.add_argument("--log-file", default="output/scores/benchmark_results.jsonl", help="Output log path")
     parser.add_argument("--summary-file", default=None, help="Optional per-model summary JSON path")
     parser.add_argument("--scoreboard-file", default=None, help="Optional append-only scoreboard JSONL path")
+    parser.add_argument("--resume", action="store_true", help="Resume an interrupted run: append to the existing log file, skip items already present in it, and recompute the summary (including total_wall_seconds from each row's wall_seconds) over the merged log")
     args = parser.parse_args()
 
     backend = normalize_backend(args.backend)
@@ -456,8 +482,17 @@ def main() -> None:
     correct_count = 0
     total_wall = 0.0
 
-    with log_path.open("w", encoding="utf-8") as log_f, vram_log_path.open("w", encoding="utf-8") as vram_f:
+    completed_ids = completed_item_ids(log_path) if args.resume else set()
+    open_mode = "a" if args.resume else "w"
+    if args.resume and completed_ids:
+        already = sum(1 for row in items if str(row.get("id")) in completed_ids)
+        print(f"Resume: {already}/{len(items)} items already completed, will skip")
+
+    with log_path.open(open_mode, encoding="utf-8") as log_f, vram_log_path.open(open_mode, encoding="utf-8") as vram_f:
         for i, row in enumerate(items, start=1):
+            if args.resume and str(row.get("id")) in completed_ids:
+                print(f"[{i}/{len(items)}] id={row['id']} skipped (already completed)")
+                continue
             prompt = row["prompt"]
             expected = str(row["answer"])
 
@@ -518,18 +553,49 @@ def main() -> None:
                 **metrics,
             }
             log_f.write(json.dumps(record, ensure_ascii=False) + "\n")
+            log_f.flush()
+            vram_f.flush()
 
             tps_str = f"{metrics['gen_tokens_per_sec']:.2f}" if metrics["gen_tokens_per_sec"] else "n/a"
             print(f"[{i}/{len(items)}] id={row['id']} correct={is_correct} gen_tps={tps_str} pred={pred!r}")
 
-    accuracy_pct = (correct_count / len(items)) * 100.0
+    total_count = len(items)
+    if args.resume:
+        merged_rows = _read_jsonl_rows(log_path)
+        if merged_rows:
+            total_count = len(merged_rows)
+            correct_count = sum(1 for r in merged_rows if r.get("correct") is True)
+            tps_list = [
+                float(r["gen_tokens_per_sec"])
+                for r in merged_rows
+                if isinstance(r.get("gen_tokens_per_sec"), (int, float))
+            ]
+            prompt_tps_list = [
+                float(r["prompt_tokens_per_sec"])
+                for r in merged_rows
+                if isinstance(r.get("prompt_tokens_per_sec"), (int, float))
+            ]
+            total_wall = sum(
+                float(r["wall_seconds"])
+                for r in merged_rows
+                if isinstance(r.get("wall_seconds"), (int, float))
+            )
+            merged_vram = [
+                float(r["vram_used_mb"])
+                for r in _read_jsonl_rows(vram_log_path)
+                if isinstance(r.get("vram_used_mb"), (int, float))
+            ]
+            if merged_vram:
+                vram_list = merged_vram
+
+    accuracy_pct = (correct_count / total_count) * 100.0 if total_count else 0.0
     mean_tps = statistics.mean(tps_list) if tps_list else 0.0
     median_tps = statistics.median(tps_list) if tps_list else 0.0
     mean_prompt_tps = statistics.mean(prompt_tps_list) if prompt_tps_list else 0.0
     median_prompt_tps = statistics.median(prompt_tps_list) if prompt_tps_list else 0.0
     peak_vram_mb = max(vram_list) if vram_list else None
 
-    dataset_info = dataset_fingerprint(Path(args.dataset), len(items))
+    dataset_info = dataset_fingerprint(Path(args.dataset), total_count)
     save_score_records(
         summary_path=summary_path,
         scoreboard_path=scoreboard_path,
@@ -538,7 +604,7 @@ def main() -> None:
         num_predict=num_predict,
         accuracy_pct=accuracy_pct,
         correct_count=correct_count,
-        total_count=len(items),
+        total_count=total_count,
         mean_tps=mean_tps,
         median_tps=median_tps,
         mean_prompt_tps=mean_prompt_tps,
@@ -552,7 +618,7 @@ def main() -> None:
     )
 
     print(
-        f"Done | Acc: {accuracy_pct:.2f}% ({correct_count}/{len(items)}) | "
+        f"Done | Acc: {accuracy_pct:.2f}% ({correct_count}/{total_count}) | "
         f"Mean gen tok/s: {mean_tps:.2f} | Peak VRAM: {peak_vram_mb} MB"
     )
 

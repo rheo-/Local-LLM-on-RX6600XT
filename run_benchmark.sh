@@ -7,6 +7,7 @@ BACKEND="ollama"
 SERVER_URL=""
 LIMIT=100
 NUM_PREDICT=""
+RESUME=0
 RUNS=()
 
 LLAMA_CONFIG=""
@@ -31,6 +32,7 @@ Options:
   --url URL                   Server URL (default: http://localhost:11434 for ollama, http://localhost:8080 for llama.cpp)
   --limit N                   Max items to evaluate (default: 100)
   --num-predict N             Override max generated tokens per item
+  --resume                    Resume interrupted runs: append to existing logs and skip completed items
   --llama-config PATH         JSON file mapping model names to GGUF paths & llama-server options
   --llama-server-bin PATH     Path/name of llama-server binary (default: llama-server)
   --llama-ngl N               GPU layers to offload for llama-server (default: 99)
@@ -76,6 +78,7 @@ while [[ $# -gt 0 ]]; do
     --url) SERVER_URL="$2"; shift 2 ;;
     --limit) LIMIT="$2"; shift 2 ;;
     --num-predict) NUM_PREDICT="$2"; shift 2 ;;
+    --resume) RESUME=1; shift ;;
     --llama-config) LLAMA_CONFIG="$2"; shift 2 ;;
     --llama-server-bin) LLAMA_SERVER_BIN="$2"; shift 2 ;;
     --llama-ngl) LLAMA_NGL="$2"; shift 2 ;;
@@ -297,6 +300,7 @@ for entry in "${RUNS[@]}"; do
   )
   [[ "$BACKEND" == "llama.cpp" ]] && cmd+=(--llama-api "$LLAMA_API")
   [[ -n "$NUM_PREDICT" ]] && cmd+=(--num-predict "$NUM_PREDICT")
+  [[ "$RESUME" -eq 1 ]] && cmd+=(--resume)
   [[ "$thinking" != "default" ]] && cmd+=(--thinking "$thinking")
 
   "${cmd[@]}"

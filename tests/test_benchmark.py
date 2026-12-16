@@ -1,4 +1,7 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 try:
     from tests._load import load_script
@@ -137,6 +140,36 @@ class TestScoreboardDedup(unittest.TestCase):
         self.assertEqual(len(deduped), 2)
         by_backend = {r["backend"]: r["accuracy_pct"] for r in deduped}
         self.assertEqual(by_backend, {"ollama": 74, "llama.cpp": 65})
+
+
+class TestCompletedItemIds(unittest.TestCase):
+    def _write_log(self, lines: list[str]) -> Path:
+        tmp = tempfile.NamedTemporaryFile(
+            mode="w", encoding="utf-8", suffix=".jsonl", delete=False
+        )
+        with tmp:
+            for line in lines:
+                tmp.write(line + "\n")
+        self.addCleanup(Path(tmp.name).unlink, missing_ok=True)
+        return Path(tmp.name)
+
+    def test_completed_ids_ignores_truncated_last_line(self):
+        path = self._write_log(
+            [
+                json.dumps({"id": "1", "correct": True}),
+                json.dumps({"id": "2", "correct": False}),
+                '{"id": "x", "cor',
+            ]
+        )
+        self.assertEqual(bm.completed_item_ids(path), {"1", "2"})
+
+    def test_completed_ids_missing_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(bm.completed_item_ids(Path(tmp) / "nope.jsonl"), set())
+
+    def test_completed_ids_blank_lines(self):
+        path = self._write_log(["", json.dumps({"id": "1"}), "  ", json.dumps({"id": "2"})])
+        self.assertEqual(bm.completed_item_ids(path), {"1", "2"})
 
 
 if __name__ == "__main__":
