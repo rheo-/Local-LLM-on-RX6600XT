@@ -142,6 +142,29 @@ class TestScoreboardDedup(unittest.TestCase):
         by_backend = {r["backend"]: r["accuracy_pct"] for r in deduped}
         self.assertEqual(by_backend, {"ollama": 74, "llama.cpp": 65})
 
+    def test_head_to_head_pairs_selects_latest_six(self):
+        def row(model, backend, think, acc):
+            return {"model": model, "backend": backend, "think": think, "accuracy_pct": acc}
+
+        rows = [
+            row("bonsai-2:9b", "ollama", False, 62),
+            row("gemma3:4b", "ollama", None, 50),  # superseded below
+            row("gemma3:4b", "llama.cpp", None, 55),
+            row("gemma3:4b", "ollama", None, 52),
+            row("qwen3.5:9b", "ollama", False, 74),
+            row("qwen3.5:9b", "llama.cpp", False, 73),  # superseded below
+            row("qwen3.5:9b", "llama.cpp", False, 74),
+            row("qwen3.5:9b", "ollama", True, 77),
+            # qwen think=true llama.cpp missing -> pair excluded
+        ]
+        pairs = gp.head_to_head_pairs(rows)
+        self.assertEqual(
+            [(m, t) for m, t, _, _ in pairs],
+            [("gemma3:4b", None), ("qwen3.5:9b", False)],
+        )
+        self.assertEqual(pairs[0][2]["accuracy_pct"], 52)  # latest ollama gemma
+        self.assertEqual(pairs[1][3]["accuracy_pct"], 74)  # latest llama.cpp qwen OFF
+
 
 class TestCompletedItemIds(unittest.TestCase):
     def _write_log(self, lines: list[str]) -> Path:

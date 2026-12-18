@@ -204,9 +204,9 @@ python scripts/build_results_table.py   # markdown table of scoreboard.jsonl -> 
 ```
 
 **Generated Figures (`output/plots/`):**
-- `metrics_comparison_panel_en.png` / `metrics_comparison_panel_ja.png`: 4-panel horizontal bar chart comparing Accuracy (%), Mean Generation Speed (`tok/s`), Mean Prompt Speed (`tok/s`), and Total Wall Time (`s`).
-- `vram_timeline_en.png` / `vram_timeline_ja.png`: Item-by-item GPU VRAM usage trajectory (`MB`).
-- `metrics_spider_normalized_en.png` / `metrics_spider_normalized_ja.png`: Normalized 4-axis radar profile (`1.0` = best in batch, with wall time inverted so outer = faster).
+- `head_to_head_en.png` / `head_to_head_ja.png` (+ `.svg`/`.pdf`): 2×2 dumbbell small-multiples comparing Ollama vs llama.cpp on Accuracy, Decode/Prefill Speed, and Wall Time for the three head-to-head pairs (blue = Ollama, orange = llama.cpp; square = thinking ON, circle = OFF/default).
+- `thinking_effect_en.png` / `thinking_effect_ja.png` (+ `.svg`/`.pdf`): Slope chart of accuracy OFF → ON for the Ollama models with both modes.
+- `vram_timeline_en.png` / `vram_timeline_ja.png`: Item-by-item GPU VRAM usage trajectory (`MB`) for the head-to-head configs.
 
 ---
 
@@ -230,9 +230,13 @@ Ollama vs llama.cpp head-to-head on the frozen JMMLU sample (n=100, seed 42), sa
 | granite4.2:8b | ollama | ON | 26.0 | 40.8 | 773 | 2699.0 | 7263 | 100 |
 <!-- results-table:end -->
 
-![Comparison panel (EN)](output/plots/metrics_comparison_panel_en.png)
+![Head-to-head comparison (EN)](output/plots/head_to_head_en.png)
 
-*Figure: all deduped runs in the scoreboard. Additional figures (normalized spider profiles, per-item VRAM timelines, EN/JA) are in [`output/plots/`](output/plots/).*
+*Figure: Ollama (blue) vs llama.cpp (orange) dumbbells per pair; square markers = thinking ON, circles = OFF/default. Wall time is log-scaled (lower is better). Vector versions (`.svg`/`.pdf`) sit alongside the PNGs in [`output/plots/`](output/plots/).*
+
+![Thinking effect (EN)](output/plots/thinking_effect_en.png)
+
+*Figure: accuracy OFF → ON slopes (Ollama). Thinking helps bonsai-2 (+16pt), is neutral for qwen3.5 (+3pt), and hurts granite4.2 (−38pt) on this sample.*
 
 **Findings**
 

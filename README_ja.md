@@ -204,9 +204,9 @@ python scripts/build_results_table.py   # scoreboard.jsonl の Markdown 表を�
 ```
 
 **出力されるグラフ（`output/plots/`）:**
-- `metrics_comparison_panel_en.png` / `metrics_comparison_panel_ja.png`: 正解率（%）・平均生成速度（`tok/s`）・平均プロンプト処理速度（`tok/s`）・合計経過時間（秒）の 4 パネル比較棒グラフ
-- `vram_timeline_en.png` / `vram_timeline_ja.png`: 評価アイテムごとの GPU VRAM 使用量推移（`MB`）
-- `metrics_spider_normalized_en.png` / `metrics_spider_normalized_ja.png`: 4 指標の正規化レーダーチャート（`1.0` = 今回最高値、経過時間は短いほど外側）
+- `head_to_head_en.png` / `head_to_head_ja.png`（および `.svg`/`.pdf`）: Ollama と llama.cpp を正解率・デコード/プリフィル速度・総時間で比較する 2×2 ダンベル小型パネル（青 = Ollama、橙 = llama.cpp、四角マーカー = 思考ON、丸 = OFF／デフォルト）
+- `thinking_effect_en.png` / `thinking_effect_ja.png`（および `.svg`/`.pdf`）: 両モードを持つ Ollama モデルの正解率（思考OFF→ON）スロープチャート
+- `vram_timeline_en.png` / `vram_timeline_ja.png`: ヘッド・トゥ・ヘッド設定の評価アイテムごとの GPU VRAM 使用量推移（`MB`）
 
 ---
 
@@ -230,9 +230,13 @@ python scripts/build_results_table.py   # scoreboard.jsonl の Markdown 表を�
 | granite4.2:8b | ollama | ON | 26.0 | 40.8 | 773 | 2699.0 | 7263 | 100 |
 <!-- results-table:end -->
 
-![比較パネル（日本語版）](output/plots/metrics_comparison_panel_ja.png)
+![ヘッド・トゥ・ヘッド比較（日本語版）](output/plots/head_to_head_ja.png)
 
-*図: スコアボードの重複排除済み全実行。その他の図（正規化レーダーチャート、アイテムごとの VRAM 推移、英日両版）は [`output/plots/`](output/plots/) にあります。*
+*図: ペアごとの Ollama（青）と llama.cpp（橙）のダンベル。四角マーカー = 思考ON、丸 = OFF／デフォルト。総時間は対数軸（低いほど良い）。ベクター版（`.svg`/`.pdf`）は PNG と同じく [`output/plots/`](output/plots/) にあります。*
+
+![思考モードの効果（日本語版）](output/plots/thinking_effect_ja.png)
+
+*図: 正解率の思考OFF→ONスロープ（Ollama）。思考により bonsai-2 は +16pt、qwen3.5 は +3pt、granite4.2 は −38pt（このサンプルにおける結果）です。*
 
 **所見**
 
