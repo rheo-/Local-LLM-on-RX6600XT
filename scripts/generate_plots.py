@@ -330,8 +330,9 @@ def plot_normalized_spider(scoreboard_path: Path, out_dir: Path, lang: str) -> N
     ax.set_yticklabels(["0.25", "0.50", "0.75", "1.00"], fontsize=8, color="#5A6577")
     ax.grid(color=PASTEL_GRID, linestyle="--", linewidth=0.7)
 
+    run_colors = build_run_colors(entries)
     for idx, row in enumerate(entries):
-        color = PASTEL_COLORS[idx % len(PASTEL_COLORS)]
+        color = run_colors[idx]
         vals = norm_series[idx] + norm_series[idx][:1]
         label = run_label(row, lang=lang, show_backend=show_backend)
         ax.plot(angles, vals, color=color, linewidth=2.0, label=label)
