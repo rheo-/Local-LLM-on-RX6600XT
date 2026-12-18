@@ -4,6 +4,20 @@
 
 コンシューマー向けの AMD GPU **Radeon RX6600XT** (8GB GDDR6, RDNA 2 / `gfx1032`)上でローカルLLMを動作してみた。日本語理解性能および推論速度を、**JMMLU** データセットを用いて検証した。推論時の **思考モード（`think=true`）** と **非思考モード（`think=false`）** の違いを比較し、さらに **llama.cpp** との比較（ヘッド・トゥ・ヘッド）も行った。[結果はこちら](#結果)。
 
+## 目次
+
+- [主なコンセプト](#主なコンセプト)
+- [ハードウェア・ソフトウェア環境](#ハードウェアソフトウェア環境)
+- [クイックスタート](#クイックスタート)
+  - [0. ROCm と Ollama のセットアップ](#0-rocm-と-ollama-のセットアップ)
+  - [1. モデル重みのダウンロード](#1-モデル重みのダウンロード)
+  - [2. データセットの準備](#2-データセットの準備)
+  - [3. ベンチマークの実行・再現](#3-ベンチマークの実行再現)
+  - [4. 結果の可視化（プロット作成）](#4-結果の可視化プロット作成)
+- [結果](#結果)
+- [ディレクトリ構成](#ディレクトリ構成)
+- [謝辞・ライセンス](#謝辞ライセンス)
+
 ## 主なコンセプト
 
 - **`uv` による環境管理:** Python 仮想環境とパッケージ管理を `uv` で高速・再現可能に構築する。
@@ -204,9 +218,9 @@ python scripts/build_results_table.py   # scoreboard.jsonl の Markdown 表を�
 ```
 
 **出力されるグラフ（`output/plots/`）:**
-- `head_to_head_en.png` / `head_to_head_ja.png`（および `.svg`/`.pdf`）: Ollama と llama.cpp を正解率・デコード/プリフィル速度・総時間で比較する 2×2 ダンベル小型パネル（水色 = Ollama、淡い金色 = llama.cpp、四角マーカー = 思考ON、丸 = OFF／デフォルト）
-- `thinking_effect_en.png` / `thinking_effect_ja.png`（および `.svg`/`.pdf`）: 両モードを持つ Ollama モデルの正解率（思考OFF→ON）スロープチャート
-- `vram_timeline_en.png` / `vram_timeline_ja.png`: ヘッド・トゥ・ヘッド設定の評価アイテムごとの GPU VRAM 使用量推移（`MB`）
+- `head_to_head_en.png` / `head_to_head_ja.png`: Ollama と llama.cpp を正解率・デコード/プリフィル速度・総時間で比較する 2×2 バーチャート（正解率バーは実行ごとに正解+不正解=100%を積み上げ、速度/総時間はグループバー。青 = Ollama、オレンジ = llama.cpp、ハッチ = 思考ON）
+- `thinking_effect_en.png` / `thinking_effect_ja.png`: 両モードを持つ Ollama モデルの正解率（思考OFF→ON）積み上げバーチャート（各バー正解+不正解=100%、ハッチ = 思考ON）
+- `vram_timeline_en.png` / `vram_timeline_ja.png`: ヘッド・トゥ・ヘッド設定の評価アイテムごとの GPU VRAM 使用量推移（`MB`。色 = バックエンド、パターン = 思考モード、末尾に中央値ラベル）
 
 ---
 
@@ -232,11 +246,15 @@ python scripts/build_results_table.py   # scoreboard.jsonl の Markdown 表を�
 
 ![ヘッド・トゥ・ヘッド比較（日本語版）](output/plots/head_to_head_ja.png)
 
-*図: ペアごとの Ollama（水色）と llama.cpp（淡い金色）のダンベル。四角マーカー = 思考ON、丸 = OFF／デフォルト。総時間は対数軸（低いほど良い）。ベクター版（`.svg`/`.pdf`）は PNG と同じく [`output/plots/`](output/plots/) にあります。*
+*図: ペアごとの Ollama（青）と llama.cpp（オレンジ）のバー。正解率バーは実行ごとに正解+不正解=100%を積み上げ、デコード/プリフィル/総時間はグループバー（独立測定のため合計なし）。ハッチ = 思考ON。総時間は対数軸（低いほど良い）。*
 
 ![思考モードの効果（日本語版）](output/plots/thinking_effect_ja.png)
 
-*図: 正解率の思考OFF→ONスロープ（Ollama）。思考により bonsai-2 は +16pt、qwen3.5 は +3pt、granite4.2 は −38pt（このサンプルにおける結果）です。*
+*図: 正解率の思考OFF→ON積み上げバー（Ollama。各バー正解+不正解=100%、ハッチ = 思考ON）。思考により bonsai-2 は +16pt、qwen3.5 は +3pt、granite4.2 は −38pt（このサンプルにおける結果）です。*
+
+![VRAM使用量の推移（日本語版）](output/plots/vram_timeline_ja.png)
+
+*図: 100アイテムごとにサンプリングしたGPU VRAM（MB）。色 = バックエンド、パターン = 思考モード（実線 = ON、破線 = OFF、点線 = デフォルト）、末尾ラベル = 中央値。各実行内ではほぼ一定で、レベルはモデルで決まります（gemma3: 4,041–4,312 MB、qwen3.5: 6,533–7,050 MB）。すべてのペアで llama.cpp の方が Ollama より低くなりました。*
 
 **所見**
 

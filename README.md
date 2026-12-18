@@ -4,6 +4,20 @@
 
 I evaluated how local LLMs perform on a consumer-grade AMD **Radeon RX6600XT** (8GB GDDR6, RDNA 2 / `gfx1032`). I used Japanese multiple-choice questions from the **JMMLU** dataset, and compared **thinking (`think=true`)** and **non-thinking (`think=false`)** inference modes — first on Ollama, then in a head-to-head against **llama.cpp** serving the same models. See [Results](#results).
 
+## Contents
+
+- [Main Idea](#main-idea)
+- [Hardware & Software Environment](#hardware--software-environment)
+- [Quickstart](#quickstart)
+  - [0. ROCm and Ollama Setup](#0-rocm-and-ollama-setup)
+  - [1. Pull Model Weights](#1-pull-model-weights)
+  - [2. Prepare Dataset](#2-prepare-dataset)
+  - [3. Run or Reproduce Benchmark](#3-run-or-reproduce-benchmark)
+  - [4. Plot Results](#4-plot-results)
+- [Results](#results)
+- [Project Structure](#project-structure)
+- [Acknowledgements](#acknowledgements)
+
 ## Main Idea
 
 - **Environment & packaging:** Manage Python dependencies cleanly with `uv`.
@@ -195,7 +209,7 @@ Notes: `--num-ctx N` sets Ollama's context size (default 4096; use 8192 for qwen
 
 ### 4. Plot Results
 
-Generate publication-style pastel comparison figures in both **English (`*_en.png`)** and **Japanese (`*_ja.png`)**:
+Generate publication-style comparison figures in both **English (`*_en.png`)** and **Japanese (`*_ja.png`)**:
 
 ```bash
 bash generate_plots.sh   # wraps scripts/generate_plots.py with the paths above
@@ -204,9 +218,9 @@ python scripts/build_results_table.py   # markdown table of scoreboard.jsonl -> 
 ```
 
 **Generated Figures (`output/plots/`):**
-- `head_to_head_en.png` / `head_to_head_ja.png` (+ `.svg`/`.pdf`): 2×2 dumbbell small-multiples comparing Ollama vs llama.cpp on Accuracy, Decode/Prefill Speed, and Wall Time for the three head-to-head pairs (soft blue = Ollama, pale gold = llama.cpp; square = thinking ON, circle = OFF/default).
-- `thinking_effect_en.png` / `thinking_effect_ja.png` (+ `.svg`/`.pdf`): Slope chart of accuracy OFF → ON for the Ollama models with both modes.
-- `vram_timeline_en.png` / `vram_timeline_ja.png`: Item-by-item GPU VRAM usage trajectory (`MB`) for the head-to-head configs.
+- `head_to_head_en.png` / `head_to_head_ja.png`: 2×2 bar charts comparing Ollama vs llama.cpp on Accuracy, Decode/Prefill Speed, and Wall Time for the three head-to-head pairs (accuracy bars stack correct + incorrect = 100% per run; speed/wall-time are grouped bars; blue = Ollama, orange = llama.cpp; hatched = thinking ON).
+- `thinking_effect_en.png` / `thinking_effect_ja.png`: Stacked-bar chart of accuracy OFF → ON for the Ollama models with both modes (each bar stacks correct + incorrect = 100%; hatched = thinking ON).
+- `vram_timeline_en.png` / `vram_timeline_ja.png`: Item-by-item GPU VRAM usage trajectory (`MB`) for the head-to-head configs (colour = backend, pattern = thinking mode; median VRAM labelled at each line end).
 
 ---
 
@@ -232,11 +246,15 @@ Ollama vs llama.cpp head-to-head on the frozen JMMLU sample (n=100, seed 42), sa
 
 ![Head-to-head comparison (EN)](output/plots/head_to_head_en.png)
 
-*Figure: Ollama (soft blue) vs llama.cpp (pale gold) dumbbells per pair; square markers = thinking ON, circles = OFF/default. Wall time is log-scaled (lower is better). Vector versions (`.svg`/`.pdf`) sit alongside the PNGs in [`output/plots/`](output/plots/).*
+*Figure: Ollama (blue) vs llama.cpp (orange) bars per pair; accuracy bars stack correct + incorrect = 100% per run, while decode/prefill/wall-time are grouped bars (independent measurements, no stacked total); hatched bars = thinking ON. Wall time is log-scaled (lower is better).*
 
 ![Thinking effect (EN)](output/plots/thinking_effect_en.png)
 
-*Figure: accuracy OFF → ON slopes (Ollama). Thinking helps bonsai-2 (+16pt), is neutral for qwen3.5 (+3pt), and hurts granite4.2 (−38pt) on this sample.*
+*Figure: accuracy OFF → ON stacked bars (Ollama; correct + incorrect = 100% per bar, hatched = thinking ON). Thinking helps bonsai-2 (+16pt), is neutral for qwen3.5 (+3pt), and hurts granite4.2 (−38pt) on this sample.*
+
+![VRAM timeline (EN)](output/plots/vram_timeline_en.png)
+
+*Figure: GPU VRAM (MB) sampled after each of the 100 items; colour = backend, pattern = thinking mode (solid = ON, dashed = OFF, dotted = default); end labels = median VRAM. VRAM is essentially flat within each run — the model sets the level (gemma3: 4,041–4,312 MB; qwen3.5: 6,533–7,050 MB) — and llama.cpp used less than Ollama in every pair.*
 
 **Findings**
 
