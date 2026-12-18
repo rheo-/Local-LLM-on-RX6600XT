@@ -204,7 +204,7 @@ python scripts/build_results_table.py   # scoreboard.jsonl の Markdown 表を�
 ```
 
 **出力されるグラフ（`output/plots/`）:**
-- `head_to_head_en.png` / `head_to_head_ja.png`（および `.svg`/`.pdf`）: Ollama と llama.cpp を正解率・デコード/プリフィル速度・総時間で比較する 2×2 ダンベル小型パネル（青 = Ollama、橙 = llama.cpp、四角マーカー = 思考ON、丸 = OFF／デフォルト）
+- `head_to_head_en.png` / `head_to_head_ja.png`（および `.svg`/`.pdf`）: Ollama と llama.cpp を正解率・デコード/プリフィル速度・総時間で比較する 2×2 ダンベル小型パネル（水色 = Ollama、淡い金色 = llama.cpp、四角マーカー = 思考ON、丸 = OFF／デフォルト）
 - `thinking_effect_en.png` / `thinking_effect_ja.png`（および `.svg`/`.pdf`）: 両モードを持つ Ollama モデルの正解率（思考OFF→ON）スロープチャート
 - `vram_timeline_en.png` / `vram_timeline_ja.png`: ヘッド・トゥ・ヘッド設定の評価アイテムごとの GPU VRAM 使用量推移（`MB`）
 
@@ -232,7 +232,7 @@ python scripts/build_results_table.py   # scoreboard.jsonl の Markdown 表を�
 
 ![ヘッド・トゥ・ヘッド比較（日本語版）](output/plots/head_to_head_ja.png)
 
-*図: ペアごとの Ollama（青）と llama.cpp（橙）のダンベル。四角マーカー = 思考ON、丸 = OFF／デフォルト。総時間は対数軸（低いほど良い）。ベクター版（`.svg`/`.pdf`）は PNG と同じく [`output/plots/`](output/plots/) にあります。*
+*図: ペアごとの Ollama（水色）と llama.cpp（淡い金色）のダンベル。四角マーカー = 思考ON、丸 = OFF／デフォルト。総時間は対数軸（低いほど良い）。ベクター版（`.svg`/`.pdf`）は PNG と同じく [`output/plots/`](output/plots/) にあります。*
 
 ![思考モードの効果（日本語版）](output/plots/thinking_effect_ja.png)
 

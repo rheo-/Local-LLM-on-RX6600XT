@@ -204,7 +204,7 @@ python scripts/build_results_table.py   # markdown table of scoreboard.jsonl -> 
 ```
 
 **Generated Figures (`output/plots/`):**
-- `head_to_head_en.png` / `head_to_head_ja.png` (+ `.svg`/`.pdf`): 2×2 dumbbell small-multiples comparing Ollama vs llama.cpp on Accuracy, Decode/Prefill Speed, and Wall Time for the three head-to-head pairs (blue = Ollama, orange = llama.cpp; square = thinking ON, circle = OFF/default).
+- `head_to_head_en.png` / `head_to_head_ja.png` (+ `.svg`/`.pdf`): 2×2 dumbbell small-multiples comparing Ollama vs llama.cpp on Accuracy, Decode/Prefill Speed, and Wall Time for the three head-to-head pairs (soft blue = Ollama, pale gold = llama.cpp; square = thinking ON, circle = OFF/default).
 - `thinking_effect_en.png` / `thinking_effect_ja.png` (+ `.svg`/`.pdf`): Slope chart of accuracy OFF → ON for the Ollama models with both modes.
 - `vram_timeline_en.png` / `vram_timeline_ja.png`: Item-by-item GPU VRAM usage trajectory (`MB`) for the head-to-head configs.
 
@@ -232,7 +232,7 @@ Ollama vs llama.cpp head-to-head on the frozen JMMLU sample (n=100, seed 42), sa
 
 ![Head-to-head comparison (EN)](output/plots/head_to_head_en.png)
 
-*Figure: Ollama (blue) vs llama.cpp (orange) dumbbells per pair; square markers = thinking ON, circles = OFF/default. Wall time is log-scaled (lower is better). Vector versions (`.svg`/`.pdf`) sit alongside the PNGs in [`output/plots/`](output/plots/).*
+*Figure: Ollama (soft blue) vs llama.cpp (pale gold) dumbbells per pair; square markers = thinking ON, circles = OFF/default. Wall time is log-scaled (lower is better). Vector versions (`.svg`/`.pdf`) sit alongside the PNGs in [`output/plots/`](output/plots/).*
 
 ![Thinking effect (EN)](output/plots/thinking_effect_en.png)
 

@@ -4,9 +4,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 # --- Style palette ---
-OLLAMA_BLUE = "#1D4ED8"
-LLAMACPP_ORANGE = "#EA580C"
-LLAMACPP_TEXT = "#C2410C"
+OLLAMA_COLOR = "#95BDD7"
+OLLAMA_TEXT = "#2E6B8F"  # darkened variant of the fill, for legible text/lines on white
+LLAMACPP_COLOR = "#F9E8A2"
+LLAMACPP_TEXT = "#8F711F"  # darkened variant of the fill, for legible text/lines on white
 INK = "#0F172A"
 MUTED = "#64748B"
 GRID = "#CBD5E1"
@@ -214,8 +215,8 @@ def plot_head_to_head(scoreboard_path: Path, out_dir: Path, lang: str) -> None:
     fig.text(0.045, 0.94, subtitle, fontsize=10.5, color=MUTED, va="top")
 
     handles = [
-        Line2D([], [], marker="o", linestyle="", color=OLLAMA_BLUE, markersize=9, label="Ollama"),
-        Line2D([], [], marker="o", linestyle="", color=LLAMACPP_ORANGE, markersize=9, label="llama.cpp"),
+        Line2D([], [], marker="o", linestyle="", color=OLLAMA_COLOR, markersize=9, label="Ollama"),
+        Line2D([], [], marker="o", linestyle="", color=LLAMACPP_COLOR, markersize=9, label="llama.cpp"),
         Line2D(
             [], [], marker="s", linestyle="", markerfacecolor="#475569",
             markeredgecolor=INK, markersize=8,
@@ -265,8 +266,8 @@ def plot_head_to_head(scoreboard_path: Path, out_dir: Path, lang: str) -> None:
             )
             marker = "s" if think is True else "o"
             for value, backend_color, text_color, xx, dx in (
-                (vo, OLLAMA_BLUE, OLLAMA_BLUE, xo, -13),
-                (vl, LLAMACPP_ORANGE, LLAMACPP_TEXT, xl, 13),
+                (vo, OLLAMA_COLOR, OLLAMA_TEXT, xo, -13),
+                (vl, LLAMACPP_COLOR, LLAMACPP_TEXT, xl, 13),
             ):
                 ax.scatter(
                     [xx], [value], s=165, marker=marker, color=backend_color,
@@ -282,9 +283,9 @@ def plot_head_to_head(scoreboard_path: Path, out_dir: Path, lang: str) -> None:
     fig.text(
         0.045, 0.012,
         (
-            "マーカー形状: 四角 = 思考ON、丸 = OFF／デフォルト · カラー: 青 = Ollama、橙 = llama.cpp · n=100/設定（正解率ノイズ ±約9pt）"
+            "マーカー形状: 四角 = 思考ON、丸 = OFF／デフォルト · カラー: 水色 = Ollama、淡い金色 = llama.cpp · n=100/設定（正解率ノイズ ±約9pt）"
             if ja
-            else "Marker shape: square = thinking ON, circle = OFF/default · Colour: blue = Ollama, orange = llama.cpp · n=100 per config (±~9pt accuracy noise)"
+            else "Marker shape: square = thinking ON, circle = OFF/default · Colour: soft blue = Ollama, pale gold = llama.cpp · n=100 per config (±~9pt accuracy noise)"
         ),
         fontsize=9, color=MUTED, va="bottom",
     )
@@ -303,7 +304,7 @@ def plot_thinking_effect(scoreboard_path: Path, out_dir: Path, lang: str) -> Non
         return
 
     ja = lang == "ja"
-    colors = {"bonsai-2:9b": OLLAMA_BLUE, "granite4.2:8b": LLAMACPP_ORANGE, "qwen3.5:9b": "#522D60"}
+    colors = {"bonsai-2:9b": OLLAMA_TEXT, "granite4.2:8b": LLAMACPP_TEXT, "qwen3.5:9b": "#522D60"}
 
     fig, ax = plt.subplots(figsize=(9, 5.2), dpi=300)
     fig.patch.set_facecolor(CANVAS)
@@ -335,7 +336,7 @@ def plot_thinking_effect(scoreboard_path: Path, out_dir: Path, lang: str) -> Non
     }
     for model, off, on in slopes:
         vo, vn = float(off["accuracy_pct"]), float(on["accuracy_pct"])
-        color = colors.get(model, OLLAMA_BLUE)
+        color = colors.get(model, OLLAMA_TEXT)
         off_dy, on_dy, label_dy = nudges.get(model, (0, 0, 0))
         ax.plot([0, 1], [vo, vn], color=color, linewidth=2.6, zorder=2, solid_capstyle="round")
         ax.scatter([0, 1], [vo, vn], s=130, color=color, edgecolor=INK, linewidth=0.8, zorder=3)
@@ -432,7 +433,7 @@ def plot_vram_timelines(vram_files: List[Path], out_dir: Path, lang: str) -> Non
     handles = []
     for key, _stem, xs, ys in series:
         model, backend, think = key
-        color = OLLAMA_BLUE if backend == "ollama" else LLAMACPP_ORANGE
+        color = OLLAMA_TEXT if backend == "ollama" else LLAMACPP_TEXT
         linestyle = "-" if think is True else "--"
         ax.plot(xs, ys, color=color, linestyle=linestyle, linewidth=2.0, alpha=0.9)
         handles.append(
@@ -453,7 +454,7 @@ def plot_vram_timelines(vram_files: List[Path], out_dir: Path, lang: str) -> Non
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Plot benchmark figures (EN & JA) in the cobalt/vermilion style.")
+    parser = argparse.ArgumentParser(description="Plot benchmark figures (EN & JA) in the soft-blue/pale-gold style.")
     parser.add_argument("--scoreboard", default="output/scoreboard.jsonl", help="Path to scoreboard.jsonl")
     parser.add_argument("--vram-logs", nargs="*", default=None, help="Optional *_vram.jsonl paths")
     parser.add_argument("--out-dir", default="output/plots", help="Directory to save figures")
